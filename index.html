@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flappy Bird</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #18243a; font-family: system-ui, sans-serif; color: white; }
+  .wrap { text-align: center; padding: 16px; }
+  canvas { display: block; width: min(92vw, 420px); height: auto; border: 4px solid #fff; border-radius: 12px; background: #8ed8f8; touch-action: manipulation; }
+  p { margin: 10px 0 0; color: #e6edf7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <canvas id="game" width="420" height="600" aria-label="Flappy Bird game"></canvas>
+  <p>Press SPACE, click, or tap to flap · Press R to restart</p>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  let bird, pipes, score, bestScore = 0, frame, started, over;
+  const gravity = 0.42, flap = -7.2, pipeW = 66, gap = 160;
+
+  function reset() {
+    bird = { x: 100, y: 280, vy: 0, r: 14 };
+    pipes = [];
+    score = 0;
+    frame = 0;
+    started = false;
+    over = false;
+    draw();
+  }
+  function jump() {
+    if (over) { reset(); started = true; bird.vy = flap; return; }
+    started = true;
+    bird.vy = flap;
+  }
+  function addPipe() {
+    const top = 55 + Math.random() * 245;
+    pipes.push({ x: W + 5, top, passed: false });
+  }
+  function update() {
+    if (!started || over) return;
+    frame++;
+    bird.vy += gravity;
+    bird.y += bird.vy;
+    if (frame % 95 === 1) addPipe();
+    for (const p of pipes) {
+      p.x -= 2.7;
+      if (!p.passed && p.x + pipeW < bird.x) { p.passed = true; score++; bestScore = Math.max(bestScore, score); }
+      const withinX = bird.x + bird.r > p.x && bird.x - bird.r < p.x + pipeW;
+      if (withinX && (bird.y - bird.r < p.top || bird.y + bird.r > p.top + gap)) over = true;
+    }
+    pipes = pipes.filter(p => p.x + pipeW > -5);
+    if (bird.y + bird.r > H - 45 || bird.y - bird.r < 0) over = true;
+  }
+  function drawAlligator(x, y, flip) {
+    ctx.save();
+    ctx.translate(x, y);
+    if (flip) ctx.scale(1, -1);
+    // Green snout, head, nostrils, and visible pointed teeth.
+    ctx.fillStyle = '#398b45';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 25, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-15, -5); ctx.lineTo(-27, -13); ctx.lineTo(-22, 1); ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#b9e58a';
+    ctx.beginPath();
+    ctx.ellipse(7, 5, 17, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    for (let t = -5; t <= 11; t += 8) {
+      ctx.beginPath();
+      ctx.moveTo(t, 0); ctx.lineTo(t + 3, 7); ctx.lineTo(t + 6, 0); ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(13, -8, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#17251b';
+    ctx.beginPath(); ctx.arc(14, -8, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#17251b';
+    ctx.beginPath(); ctx.arc(-12, -5, 1.5, 0, Math.PI * 2); ctx.arc(-5, -7, 1.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#79d5f5'); sky.addColorStop(1, '#d4f5ff');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    [[65,100],[280,150],[180,235]].forEach(([x,y]) => {
+      ctx.beginPath(); ctx.arc(x,y,22,0,Math.PI*2); ctx.arc(x+23,y-8,27,0,Math.PI*2); ctx.arc(x+48,y,20,0,Math.PI*2); ctx.fill();
+    });
+    for (const p of pipes) {
+      ctx.fillStyle = '#22a447'; ctx.fillRect(p.x, 0, pipeW, p.top - 18); ctx.fillRect(p.x - 5, p.top - 18, pipeW + 10, 18);
+      ctx.fillRect(p.x, p.top + gap + 18, pipeW, H - 45 - (p.top + gap + 18));
+      ctx.fillRect(p.x - 5, p.top + gap, pipeW + 10, 18);
+    }
+    ctx.fillStyle = '#d8b45b'; ctx.fillRect(0, H - 45, W, 45);
+    ctx.fillStyle = '#79c64b'; ctx.fillRect(0, H - 45, W, 9);
+    // A small penguin replaces the yellow bird.
+    ctx.save(); ctx.translate(bird.x, bird.y); ctx.rotate(Math.min(Math.PI/4, Math.max(-.5, bird.vy * .06)));
+    // Tiny orange feet
+    ctx.strokeStyle = '#f28b24'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-5,10); ctx.lineTo(-7,15); ctx.moveTo(5,10); ctx.lineTo(7,15); ctx.stroke();
+    // Black body and head
+    ctx.fillStyle = '#202b3a'; ctx.beginPath(); ctx.ellipse(0,1,12,15,0,0,Math.PI*2); ctx.fill();
+    // White belly
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(2,4,7,10,0,0,Math.PI*2); ctx.fill();
+    // Small flipper
+    ctx.fillStyle = '#202b3a'; ctx.beginPath(); ctx.ellipse(-10,3,4,8,-.35,0,Math.PI*2); ctx.fill();
+    // Face and eye
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(5,-8,4,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(6,-8,1.6,0,Math.PI*2); ctx.fill();
+    // Little orange beak
+    ctx.fillStyle = '#ff9b28'; ctx.beginPath(); ctx.moveTo(9,-4); ctx.lineTo(17,-1); ctx.lineTo(9,2); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#17324d'; ctx.textAlign = 'center';
+    ctx.font = 'bold 30px system-ui'; ctx.fillText('HIGH SCORE: ' + bestScore, W/2, 38);
+    ctx.font = 'bold 26px system-ui'; ctx.fillText('SCORE: ' + score, W/2, 72);
+    if (!started) overlay('FLAPPY BIRD', 'Tap, click, or press SPACE to start');
+    if (over) overlay('GAME OVER', 'Tap or press R to play again');
+  }
+  function overlay(title, subtitle) {
+    ctx.fillStyle = 'rgba(0,0,0,.48)'; ctx.fillRect(25, 235, W-50, 125);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 28px system-ui'; ctx.fillText(title, W/2, 282);
+    ctx.font = '15px system-ui'; ctx.fillText(subtitle, W/2, 318);
+  }
+  function loop() { update(); draw(); requestAnimationFrame(loop); }
+  canvas.addEventListener('pointerdown', jump);
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); jump(); }
+    if (e.key.toLowerCase() === 'r') { reset(); }
+  });
+  reset(); loop();
+})();
+</script>
+</body>
+</html>
